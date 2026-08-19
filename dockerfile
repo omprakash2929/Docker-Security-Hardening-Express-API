@@ -1,23 +1,27 @@
 # ---------- Stage 1: Build ----------
-FROM node:20.11.1-alpine AS Builder
+FROM node:22-alpine AS builder
 
 WORKDIR /app 
 
 COPY package*.json ./
 
-RUN npm install --legacy-peer-deps
+RUN npm install -g pnpm && pnpm install --frozen-lockfile
 
 COPY . .
 
 
 # ---------- Stage 2: Runtime ----------
-FROM node:20.11.1-alpine 
+FROM node:22-alpine 
 
 WORKDIR /app 
 
 RUN addgroup -S appgroup && adduser -S appuser -G appgroup
 
-COPY --chown=appuser:appgroup --from=Builder /app .
+COPY package.json pnpm-lock.yaml ./
+
+RUN npm install -g pnpm && pnpm install --prod --frozen-lockfile
+
+COPY --chown=appuser:appgroup --from=builder /app .
 
 USER appuser 
 
