@@ -1,30 +1,19 @@
-# ---------- Stage 1: Build ----------
-FROM node:22-alpine AS builder
+# ---------- Stage 1: Build (dev variant, shell + tools available) ----------
+FROM dhi.io/node:26-alpine-dev AS builder
 
-WORKDIR /app 
+WORKDIR /app
 
 COPY package.json pnpm-lock.yaml ./
-
-RUN npm install -g pnpm && pnpm install --frozen-lockfile
+RUN npm install -g pnpm && pnpm install --frozen-lockfile --ignore-scripts
 
 COPY . .
 
+# ---------- Stage 2: Runtime (hardened, no shell, non-root) ----------
+FROM dhi.io/node:26-alpine
 
-# ---------- Stage 2: Runtime ----------
-FROM node:22-alpine 
+WORKDIR /app
 
-WORKDIR /app 
+COPY --from=builder /app .
 
-RUN addgroup -S appgroup && adduser -S appuser -G appgroup
-
-COPY package.json pnpm-lock.yaml ./
-
-RUN npm install -g pnpm && pnpm install --prod --frozen-lockfile
-
-COPY --chown=appuser:appgroup --from=builder /app .
-
-USER appuser 
-
-EXPOSE 3000 
-
-CMD [ "node","src/index.js" ]
+EXPOSE 3000
+CMD ["node", "index.js"]
